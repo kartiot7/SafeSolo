@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:safesolo_app/features/profile/profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../auth/create_account_screen.dart';
+import 'package:safesolo_app/features/guest_home/guest_home_screen.dart';
 
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
@@ -106,13 +106,7 @@ class LandingScreen extends StatelessWidget {
                     onPressed: () {
                       Navigator.pushReplacement(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => const ProfileScreen(
-                            tier: 0,
-                            displayName: "Guest",
-                            displayId: "GUEST",
-                          ),
-                        ),
+                        MaterialPageRoute(builder: (_) => const GuestHome()),
                       );
                     },
                     child: const Text(

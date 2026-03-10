@@ -37,7 +37,6 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      // 1. Sign in
       final credential = await _auth.signInWithEmailAndPassword(
         email: emailController.text.trim(),
         password: passwordController.text.trim(),
@@ -48,7 +47,6 @@ class _LoginScreenState extends State<LoginScreen> {
         throw Exception("Login failed.");
       }
 
-      // 2. Read user data from Firestore
       final userDoc = await _firestore.collection('users').doc(user.uid).get();
 
       if (!userDoc.exists) {
@@ -57,13 +55,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final data = userDoc.data()!;
 
+      final int tier = data['tier'] ?? 1;
       final String displayName = data['name'] ?? "User";
       final String displayId = data['displayId'] ?? "SS-0000";
-      final int tier = data['tier'] ?? 1;
 
       if (!mounted) return;
 
-      // 3. Navigate to Profile
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -119,7 +116,6 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 20),
-
                 TextFormField(
                   controller: emailController,
                   decoration: const InputDecoration(labelText: "Email"),
@@ -130,9 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 16),
-
                 TextFormField(
                   controller: passwordController,
                   obscureText: true,
@@ -144,9 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 30),
-
                 Align(
                   alignment: Alignment.center,
                   child: SizedBox(

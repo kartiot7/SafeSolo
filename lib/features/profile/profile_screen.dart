@@ -7,8 +7,13 @@ import '/features/map/map_screen.dart';
 import 'package:safesolo_app/features/sos/sos_screen.dart';
 import '../trusted_contact/trusted_contact_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
-  final int tier; // 0 = guest, 1 = verified, 2 = trusted
+import '../safety_center/personal_info_screen.dart';
+import '../safety_center/privacy_security_screen.dart';
+import '../safety_center/rules_education_screen.dart';
+import '../safety_center/safety_account_screen.dart';
+
+class ProfileScreen extends StatefulWidget {
+  final int tier;
   final String displayName;
   final String displayId;
 
@@ -18,6 +23,50 @@ class ProfileScreen extends StatelessWidget {
     required this.displayName,
     required this.displayId,
   });
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  late int tier;
+  late String displayName;
+  late String displayId;
+
+  @override
+  void initState() {
+    super.initState();
+    tier = widget.tier;
+    displayName = widget.displayName;
+    displayId = widget.displayId;
+    _loadLatestUserData();
+  }
+
+  Future<void> _loadLatestUserData() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    final doc = await _firestore.collection('users').doc(user.uid).get();
+    if (!doc.exists) return;
+
+    final data = doc.data()!;
+    if (!mounted) return;
+
+    setState(() {
+      tier = data['tier'] ?? tier;
+      displayName = data['name'] ?? displayName;
+      displayId = data['displayId'] ?? displayId;
+    });
+  }
+
+  void _showAccessDenied(BuildContext context, String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,26 +142,60 @@ class ProfileScreen extends StatelessWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 16),
                   _SectionCard(
                     title: "Emergency Readiness",
-                    child: Column(
-                      children: const [
-                        _StatusRow(
-                          icon: Icons.people_outline,
-                          label: "Trusted contacts",
-                          status: "Not added yet",
-                          isWarning: true,
-                        ),
-                        SizedBox(height: 10),
-                        _StatusRow(
-                          icon: Icons.warning_amber_rounded,
-                          label: "SOS readiness",
-                          status: "Setup incomplete",
-                          isWarning: true,
-                        ),
-                      ],
-                    ),
+                    child: tier == 0
+                        ? const Column(
+                            children: [
+                              _StatusRow(
+                                icon: Icons.people_outline,
+                                label: "Trusted contacts",
+                                status: "Login required",
+                                isWarning: true,
+                              ),
+                              SizedBox(height: 10),
+                              _StatusRow(
+                                icon: Icons.warning_amber_rounded,
+                                label: "SOS readiness",
+                                status: "Login required",
+                                isWarning: true,
+                              ),
+                            ],
+                          )
+                        : StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance
+                                .collection('users')
+                                .doc(FirebaseAuth.instance.currentUser!.uid)
+                                .collection('trustedContacts')
+                                .snapshots(),
+                            builder: (context, snapshot) {
+                              final count = snapshot.data?.docs.length ?? 0;
+
+                              final hasContacts = count > 0;
+
+                              return Column(
+                                children: [
+                                  _StatusRow(
+                                    icon: Icons.people_outline,
+                                    label: "Trusted contacts",
+                                    status: hasContacts
+                                        ? "$count contact(s) added"
+                                        : "Not added yet",
+                                    isWarning: !hasContacts,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _StatusRow(
+                                    icon: Icons.warning_amber_rounded,
+                                    label: "SOS readiness",
+                                    status: hasContacts
+                                        ? "Ready"
+                                        : "Setup incomplete",
+                                    isWarning: !hasContacts,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                   ),
                   const SizedBox(height: 16),
                   _SectionCard(
@@ -135,21 +218,23 @@ class ProfileScreen extends StatelessWidget {
                       },
                       child: const Text("Manage"),
                     ),
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser?.uid)
-                          .collection('trustedContacts')
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        final count = snapshot.data?.docs.length ?? 0;
+                    child: tier == 0
+                        ? const _InfoRow(label: "Contacts Added", value: "-")
+                        : StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance
+                                .collection('users')
+                                .doc(FirebaseAuth.instance.currentUser!.uid)
+                                .collection('trustedContacts')
+                                .snapshots(),
+                            builder: (context, snapshot) {
+                              final count = snapshot.data?.docs.length ?? 0;
 
-                        return _InfoRow(
-                          label: "Contacts Added",
-                          value: count.toString(),
-                        );
-                      },
-                    ),
+                              return _InfoRow(
+                                label: "Contacts Added",
+                                value: count.toString(),
+                              );
+                            },
+                          ),
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -161,12 +246,6 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showAccessDenied(BuildContext context, String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
-
   void _showSafetyCenter(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -175,7 +254,7 @@ class ProfileScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -190,22 +269,54 @@ class ProfileScreen extends StatelessWidget {
                 _BottomSheetItem(
                   icon: Icons.person_outline,
                   title: "Personal Info",
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PersonalInfoScreen(tier: tier),
+                      ),
+                    );
+                  },
                 ),
                 _BottomSheetItem(
                   icon: Icons.shield_outlined,
                   title: "Safety Account",
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SafetyAccountScreen(tier: tier),
+                      ),
+                    );
+                  },
                 ),
                 _BottomSheetItem(
                   icon: Icons.lock_outline,
                   title: "Privacy & Security",
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PrivacySecurityScreen(tier: tier),
+                      ),
+                    );
+                  },
                 ),
                 _BottomSheetItem(
                   icon: Icons.menu_book_outlined,
                   title: "Rules & Education",
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RulesEducationScreen(tier: tier),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
