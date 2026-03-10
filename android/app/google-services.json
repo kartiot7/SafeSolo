@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "333541072682",
+    "project_id": "safesolo7",
+    "storage_bucket": "safesolo7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:333541072682:android:1c92a5ff3097587eef4853",
+        "android_client_info": {
+          "package_name": "com.example.safesolo_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAHopDxf58u8z16PqVa78lfZNzW_Bjgs34"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
